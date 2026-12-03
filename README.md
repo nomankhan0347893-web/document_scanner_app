@@ -1,132 +1,91 @@
-# 📄 Document Scanner Pro
+# Document Scanner
 
-An AI-powered **document scanning web application** built with **Streamlit + OpenCV** that converts images into clean, high-quality scanned documents using image processing techniques like edge detection and perspective transformation.
+A Streamlit application that turns a photograph of a paper document into a clean, flat, high-contrast scan. It finds the document's four corners, corrects the perspective, and returns an image that reads like it came from a flatbed scanner.
 
----
+Live demo: https://document-scan-noman.streamlit.app/
 
-## 🌐 Live Demo
+## Description
 
-👉 Try the app here:  
-https://document-scan-noman.streamlit.app/
+Photographs of documents are rarely usable as they are. The paper sits at an angle, the lighting is uneven, and the background shows through around the edges. This application handles all three in one pass.
 
----
+The user uploads an image. The app finds the largest rectangular region that looks like paper, warps that region into a straight rectangle, trims the residual border, then separates ink from paper with an adaptive threshold. The result downloads as a PNG.
 
-## 📌 Project Overview
+## How It Works
 
-This project simulates a real-world **scanner system** using computer vision techniques.  
-It detects document edges, applies perspective correction, and generates a clean scanned output.
+The pipeline runs in five stages, all in `utils/processing_utils.py`.
 
-The system transforms any document image into a professional scanned version in seconds.
+Lighting correction converts to the LAB colour space and applies CLAHE to the luminance channel, which evens out shadows without washing out text.
 
----
+Edge detection converts to grayscale, applies a bilateral filter to suppress noise while keeping edges sharp, runs Canny, then closes small gaps morphologically. Closing matters because printed pages often produce broken edge chains, and a broken chain means no closed contour.
 
-## 🚀 Features
+Contour search walks every candidate, rejects anything smaller than two percent of the image, rejects extreme aspect ratios, and scores the rest by area weighted against rectangularity. The best candidate is treated as the document.
 
-✔ Upload document images (JPG, JPEG, PNG)  
-✔ Automatic document edge detection  
-✔ Perspective transformation (scan effect)  
-✔ Image enhancement & cleanup  
-✔ Adjustable cropping tool  
-✔ Edge detection preview  
-✔ Download scanned output  
-✔ Clean dark-mode UI  
+Perspective transform orders the four corners, computes output size from the real edge lengths, warps, then trims the leftover border using an Otsu threshold.
 
----
+Enhancement measures Laplacian variance to decide whether the content is printed or handwritten, then applies a sharpening kernel with adaptive thresholding for print, or a gentler CLAHE with adaptive thresholding for handwriting.
 
-## 🧠 Tech Stack
+## Results
 
-- Python 🐍  
-- Streamlit 🎈  
-- OpenCV 👁️  
-- NumPy 🔢  
-- Pillow 🖼️  
+The application produces clean binary scans from reasonably lit photographs where the whole document is in frame. It works best on white or light paper against a contrasting background.
 
----
+It fails or degrades in four situations: the document is partly out of frame, the background is a similar colour to the paper, the page is heavily curved or folded, or the light is too dark for edges to be recoverable. In the first case the app reports a failure rather than returning a bad scan.
 
-## 📂 Project Structure
+## Tech Stack
 
-Document-Scanner-Pro/
-│
-├── app.py # Main Streamlit application
+- Streamlit for the interface
+- OpenCV for all image processing
+- NumPy for array operations
+- Pillow for image handling
+
+## Getting Started
+
+Install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the app:
+
+```bash
+streamlit run app.py
+```
+
+Open http://localhost:8501.
+
+The sidebar has three controls: the maximum resize dimension used during detection, a toggle for the intermediate edge map, and a toggle for showing the original beside the result. Once a scan exists, four sliders allow manual cropping before download.
+
+## Project Structure
+
+```
+document_scanner_app/
+├── app.py
 ├── utils/
-│ ├── image_utils.py # Image loading & resizing functions
-│ ├── processing_utils.py # Edge detection & scanning logic
-│
-├── requirements.txt # Dependencies
-└── README.md # Project documentation
+│   ├── image_utils.py          Loading, grayscale, resizing
+│   └── processing_utils.py     The scanning pipeline
+├── requirements.txt
+└── README.md
+```
 
+`processing_utils.py` also runs standalone. Executing it processes every image in its configured input folder and opens the original, edge map, detected contour and final scan in OpenCV windows, which is useful for tuning the thresholds against a fixed set of images.
 
----
+## Configuration
 
-## ⚙️ How It Works
+The main tuning points are the Canny thresholds, currently 50 and 150, and the minimum area fraction in the contour filter, currently 0.02. If the app misses a document that is plainly visible, lower the Canny lower bound and reduce the minimum area fraction. If it locks onto the wrong rectangle, raise the minimum area fraction.
 
-1. User uploads a document image  
-2. Image is resized for processing  
-3. Edge detection identifies document boundaries  
-4. Contours are extracted  
-5. Perspective transform creates scanned view  
-6. Image is cleaned & enhanced  
-7. User can crop and download final scan  
+The resize slider affects detection only. The final warp always runs at the original resolution.
 
----
+## Limitations
 
-## 🧪 Processing Pipeline
+The detector assumes one roughly rectangular sheet. Two documents side by side produce one of them. Pages with very low contrast against their background are not detected. There is no automatic rotation correction for upside-down pages.
 
-- Image resizing for optimization  
-- Edge detection (Canny algorithm)  
-- Contour detection  
-- Perspective transformation  
-- Image enhancement & cleanup  
+The printed-versus-handwritten decision is a single threshold on Laplacian variance. It is a heuristic rather than a classifier and will occasionally pick the wrong branch.
 
----
+## Author
 
-## 📸 UI Features
+Noman Khan
+GitHub: https://github.com/nomankhan0347893-web
 
-- Sidebar with usage guide  
-- Live preview of original image  
-- Edge detection visualization  
-- Interactive cropping sliders  
-- One-click download option  
+## License
 
----
-
-## ⚠️ Limitations
-
-- Works best with clear rectangular documents  
-- Poor lighting reduces accuracy  
-- Curved or folded pages may distort results  
-- Complex backgrounds may affect edge detection  
-
----
-
-## 🔮 Future Improvements
-
-- 📱 Mobile camera scanning support  
-- 🤖 AI-based document boundary detection  
-- ✍️ Text extraction (OCR integration)  
-- 🌍 Multi-language document support  
-- ⚡ Faster real-time processing  
-
----
-
-## 👨‍💻 Developer
-
-**Noman Khan**  
-Computer Vision & AI Enthusiast  
-
-- 💻 GitHub: https://github.com/nomankhan0347893-web  
-- 🔗 LinkedIn: https://www.linkedin.com/in/noman-khan-95787139b  
-
----
-
-## 🌐 Deployment
-
-Deployed using **Streamlit Cloud**
-
-👉 https://document-scan-noman.streamlit.app/
-
----
-
-## 📜 License
-
-This project is open-source and available for educational use.
+Educational project. No license file is included, so the default copyright applies.
